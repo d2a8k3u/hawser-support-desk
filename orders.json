@@ -1,0 +1,38 @@
+[
+  {
+    "id": "1041",
+    "customer": "Jana Novak",
+    "status": "delivered",
+    "items": [{ "name": "Ethiopia Yirgacheffe 250 g", "quantity": 2, "price_cents": 1490 }]
+  },
+  {
+    "id": "1042",
+    "customer": "Petr Svoboda",
+    "status": "delivered",
+    "items": [
+      { "name": "Hario V60 dripper", "quantity": 1, "price_cents": 2490 },
+      { "name": "Colombia Huila 1 kg", "quantity": 1, "price_cents": 3890 }
+    ]
+  },
+  {
+    "id": "1043",
+    "customer": "Eva Dvorak",
+    "status": "shipped",
+    "items": [{ "name": "Kenya AA 500 g", "quantity": 1, "price_cents": 2290 }]
+  },
+  {
+    "id": "1044",
+    "customer": "Tomas Cerny",
+    "status": "cancelled",
+    "items": [{ "name": "Comandante C40 grinder", "quantity": 1, "price_cents": 24900 }]
+  },
+  {
+    "id": "1045",
+    "customer": "Lucie Prochazka",
+    "status": "delivered",
+    "items": [
+      { "name": "Brazil Cerrado 1 kg", "quantity": 2, "price_cents": 2990 },
+      { "name": "Paper filters 100 pcs", "quantity": 3, "price_cents": 390 }
+    ]
+  }
+]
