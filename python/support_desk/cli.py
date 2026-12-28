@@ -1,28 +1,47 @@
 import argparse
 import asyncio
-import getpass
 import json
 import logging
 import os
+import pwd
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from hawser_agents import (
     Agent,
     ApprovalNotPending,
+    ApprovalUnauthorized,
+    JournalKeyMissing,
+    JournalTampered,
     MissingApiKey,
     RunNotFound,
     RunResult,
-    SQLiteStore,
+    TenantRunCap,
 )
 
 from support_desk.agent import build_agent
+from support_desk.approvals import SUPERVISORS_VARIABLE, approval_authorizer, supervisors_from
 from support_desk.desk import SupportDesk
 from support_desk.model_choice import UnknownProvider, choose_model
+from support_desk.run_store import (
+    JOURNAL_KEYS_VARIABLE,
+    OPEN_RUN_CAP,
+    InvalidJournalKeys,
+    open_runs,
+    open_store,
+)
 
 ORDERS_PATH = Path(__file__).resolve().parents[2] / "orders.json"
 STATE_DIR = Path(__file__).resolve().parents[1] / "state"
 COMMAND = "uv run --env-file ../.env python -m support_desk.cli"
+
+
+def whole_days(text: str) -> int:
+    days = int(text)
+    if days < 0:
+        raise ValueError("days cannot be negative")
+    return days
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -45,30 +64,47 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     show = commands.add_parser("show", help="show where a run stands")
     show.add_argument("run_id")
 
+    commands.add_parser("pending", help="list unfinished runs and what they wait for")
+
+    close = commands.add_parser("close", help="stop an unfinished run for good")
+    close.add_argument("run_id")
+
+    purge = commands.add_parser("purge", help="delete runs that finished over <days> days ago")
+    purge.add_argument("days", type=whole_days)
+
     return parser.parse_args(argv)
 
 
-async def execute(agent: Agent, args: argparse.Namespace) -> RunResult:
-    actor = getpass.getuser()
+async def execute(agent: Agent, args: argparse.Namespace) -> str:
+    actor = pwd.getpwuid(os.getuid()).pw_name
     if args.command == "ask":
-        return await agent.run(args.message, run_id=args.run_id)
+        return describe(await agent.run(args.message, run_id=args.run_id))
     if args.command == "approve":
-        return await agent.approve(args.run_id, args.call_id, actor=actor)
+        return describe(await agent.approve(args.run_id, args.call_id, actor=actor))
     if args.command == "deny":
-        return await agent.deny(args.run_id, args.call_id, args.reason, actor=actor)
+        return describe(await agent.deny(args.run_id, args.call_id, args.reason, actor=actor))
     if args.command == "show":
-        return await agent.get(args.run_id)
+        return describe(await agent.get(args.run_id))
+    if args.command == "pending":
+        runs = await open_runs(agent)
+        return "\n\n".join(describe(run) for run in runs) or "no unfinished runs"
+    if args.command == "close":
+        return describe(await agent.close_run(args.run_id, actor=actor))
+    if args.command == "purge":
+        deleted = await agent.purge_runs(datetime.now(UTC) - timedelta(days=args.days))
+        return f"deleted runs: {deleted}"
     raise ValueError(f"Unknown command {args.command}")
 
 
-async def run_command(args: argparse.Namespace) -> RunResult:
+async def run_command(args: argparse.Namespace) -> str:
     STATE_DIR.mkdir(exist_ok=True)
     choice = choose_model(os.environ)
-    store = SQLiteStore(STATE_DIR / "runs.db")
+    store = open_store(STATE_DIR / "runs.db", os.environ)
     providers = choice.providers()
     desk = SupportDesk(ORDERS_PATH, STATE_DIR / "refunds.json", STATE_DIR / "cancellations.json")
+    authorizer = approval_authorizer(supervisors_from(os.environ))
     try:
-        return await execute(build_agent(desk, store, choice, providers), args)
+        return await execute(build_agent(desk, store, choice, providers, authorizer), args)
     finally:
         await store.close()
         await providers.aclose()
@@ -94,10 +130,13 @@ def main() -> int:
     logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
     args = parse_args(sys.argv[1:])
     try:
-        result = asyncio.run(run_command(args))
-    except (MissingApiKey, UnknownProvider) as error:
+        output = asyncio.run(run_command(args))
+    except (MissingApiKey, UnknownProvider, InvalidJournalKeys) as error:
         print(f"{error}. Set it in ../.env", file=sys.stderr)
         return 2
+    except (JournalKeyMissing, JournalTampered) as error:
+        print(f"{error}. Check {JOURNAL_KEYS_VARIABLE} in ../.env", file=sys.stderr)
+        return 1
     except RunNotFound:
         print(f"No run {args.run_id} in {STATE_DIR / 'runs.db'}", file=sys.stderr)
         return 1
@@ -108,7 +147,21 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    print(describe(result))
+    except ApprovalUnauthorized:
+        print(
+            f"Only a supervisor can approve this refund. {SUPERVISORS_VARIABLE} in ../.env "
+            "names them",
+            file=sys.stderr,
+        )
+        return 1
+    except TenantRunCap:
+        print(
+            f"{OPEN_RUN_CAP} runs are unfinished already. List them with pending, "
+            "then decide or close some",
+            file=sys.stderr,
+        )
+        return 1
+    print(output)
     return 0
 
 
