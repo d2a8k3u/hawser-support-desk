@@ -61,8 +61,33 @@ A cancellation works the same way. Try it with `ask "Please cancel order 1046, I
 | `approve <run-id> <call-id>` | Approves the refund or cancellation the agent asked for. |
 | `deny <run-id> <call-id> "<reason>"` | Denies it and tells the agent why. |
 | `show <run-id>` | Shows where a run stands, without calling the model. |
+| `pending` | Lists unfinished runs and what they wait for. |
+| `close <run-id>` | Stops an unfinished run for good. Use it only when no process is working on the run. |
+| `purge <days>` | Deletes runs that finished more than `<days>` days ago. Refunds and cancellations stay. |
 
 In Python prefix each command with `uv run --env-file ../.env python -m support_desk.cli`, in TypeScript with `npm run desk --`. The person deciding is recorded in the run as your OS user name.
+
+At most 20 runs can be unfinished at once. After that `ask` refuses new messages until you decide or close some.
+
+## Refunds over €50
+
+Only a supervisor can approve a refund over €50; anyone can deny it. List the supervisors' OS user names in `.env`, separated by commas:
+
+```
+SUPPORT_DESK_SUPERVISORS=jana,petr
+```
+
+Without the list nobody can approve such a refund. The limit applies to each refund, not to the order total, and cancellations have no limit. Whoever can edit `.env` or the files in `state/` can get around it.
+
+## Encrypt the runs
+
+Runs hold customer messages. To encrypt them in `state/runs.db`, generate a key with `openssl rand -hex 32` and put it in `.env` before the first run:
+
+```
+SUPPORT_DESK_JOURNAL_KEYS=<key>
+```
+
+To rotate, put the new key first and keep the old one after a comma: new entries use the first key, and every listed key can read. A run whose key is gone cannot be read again. Runs stored before you set a key are rejected, so delete `state/runs.db` first if you have any. `refunds.json` and `cancellations.json` are not encrypted.
 
 ## How it works
 
@@ -72,6 +97,8 @@ In Python prefix each command with `uv run --env-file ../.env python -m support_
 | `support_desk/cancellations.py` | `src/cancellations.ts` | The cancellation policy: only paid orders that have not shipped, always for the full total. |
 | `support_desk/desk.py` | `src/desk.ts` | Reads `orders.json` and keeps refunds in `state/refunds.json` and cancellations in `state/cancellations.json`. |
 | `support_desk/model_choice.py` | `src/model-choice.ts` | The model and provider settings behind each `SUPPORT_DESK_PROVIDER` value. |
+| `support_desk/approvals.py` | `src/approvals.ts` | Who may approve what: the €50 limit and the supervisors. |
+| `support_desk/run_store.py` | `src/run-store.ts` | Opens `state/runs.db` with the encryption keys and the limit of 20 unfinished runs. |
 | `support_desk/agent.py` | `src/agent.ts` | The agent: instructions and its three tools, `lookup_order`, `issue_refund` and `cancel_order`. |
 | `support_desk/cli.py` | `src/cli.ts` | The commands above. |
 
@@ -88,7 +115,7 @@ Each version keeps its own state in `python/state/` or `typescript/state/`. Dele
 (cd typescript && npm test && npm run typecheck)
 ```
 
-The tests cover the refund and cancellation policies and how both are stored. They do not call the model.
+The tests cover the refund, cancellation and approval policies, and run the agent through approval, closing, purging, key rotation and two shops on one store. A scripted model server on your machine stands in for the real model, so they need no API key.
 
 ## Scenarios
 
