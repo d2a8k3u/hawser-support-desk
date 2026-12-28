@@ -1,6 +1,6 @@
 # Hawser Support Desk
 
-A support agent for Kotva Coffee, a made-up online coffee shop, built twice on [hawser-agents](https://github.com/d2a8k3u/hawser-agents): once in Python and once in TypeScript. The agent reads a customer's message, looks up the order and proposes a refund. A person approves or denies each refund with a separate command, possibly much later, and the run continues from where it stopped.
+A support agent for Kotva Coffee, a made-up online coffee shop, built twice on [hawser-agents](https://github.com/d2a8k3u/hawser-agents): once in Python and once in TypeScript. The agent reads a customer's message, looks up the order and proposes a refund or a cancellation. A person approves or denies each one with a separate command, possibly much later, and the run continues from where it stopped.
 
 ## Set up
 
@@ -38,7 +38,7 @@ npm install
 npm run desk -- ask "Order 1042 arrived, but the V60 dripper was broken. Can I get my money back?"
 ```
 
-## Approve or deny a refund
+## Approve or deny a request
 
 `ask` stops before any money moves and prints the refund the agent wants, with the commands to decide it:
 
@@ -53,10 +53,12 @@ waiting for approval:
 
 `approve` pays the refund into `state/refunds.json` and the agent writes its reply to the customer. `deny` passes your reason to the agent, which explains it to the customer.
 
+A cancellation works the same way. Try it with `ask "Please cancel order 1046, I ordered it by mistake."`; `approve` records the cancellation and the returned total in `state/cancellations.json`, and the agent sees the order as cancelled from then on.
+
 | Command | What it does |
 | --- | --- |
 | `ask "<message>" [--run-id <id>]` | Answers a customer message. Without `--run-id` the run gets a random id. |
-| `approve <run-id> <call-id>` | Approves a refund the agent asked for. |
+| `approve <run-id> <call-id>` | Approves the refund or cancellation the agent asked for. |
 | `deny <run-id> <call-id> "<reason>"` | Denies it and tells the agent why. |
 | `show <run-id>` | Shows where a run stands, without calling the model. |
 
@@ -67,16 +69,17 @@ In Python prefix each command with `uv run --env-file ../.env python -m support_
 | Python | TypeScript | Contents |
 | --- | --- | --- |
 | `support_desk/refunds.py` | `src/refunds.ts` | The refund policy: only delivered orders, at most the order total minus earlier refunds. |
-| `support_desk/desk.py` | `src/desk.ts` | Reads `orders.json` and keeps the refund ledger in `state/refunds.json`. |
+| `support_desk/cancellations.py` | `src/cancellations.ts` | The cancellation policy: only paid orders that have not shipped, always for the full total. |
+| `support_desk/desk.py` | `src/desk.ts` | Reads `orders.json` and keeps refunds in `state/refunds.json` and cancellations in `state/cancellations.json`. |
 | `support_desk/model_choice.py` | `src/model-choice.ts` | The model and provider settings behind each `SUPPORT_DESK_PROVIDER` value. |
-| `support_desk/agent.py` | `src/agent.ts` | The agent: instructions and its two tools, `lookup_order` and `issue_refund`. |
+| `support_desk/agent.py` | `src/agent.ts` | The agent: instructions and its three tools, `lookup_order`, `issue_refund` and `cancel_order`. |
 | `support_desk/cli.py` | `src/cli.ts` | The commands above. |
 
-`issue_refund` is marked `requires_approval`, so hawser suspends the run before the tool is called and keeps it in `state/runs.db`, a SQLite store. Any later process that builds the same agent on that store can approve or deny it. Each ledger entry is keyed by the tool call's idempotency key, so a run that repeats the call after a crash does not pay twice.
+`issue_refund` and `cancel_order` are marked `requires_approval`, so hawser suspends the run before the tool is called and keeps it in `state/runs.db`, a SQLite store. Any later process that builds the same agent on that store can approve or deny it. Each refund and cancellation is keyed by the tool call's idempotency key, so a run that repeats the call after a crash does not pay twice.
 
-`orders.json` holds five made-up orders, 1041 to 1045; 1043 is still in transit and 1044 is cancelled, so neither can be refunded.
+`orders.json` holds six made-up orders, 1041 to 1046; 1043 is still in transit and 1044 is cancelled, so neither can be refunded. 1046 is paid but not shipped, so it is the one that can be cancelled.
 
-Each version keeps its own state in `python/state/` or `typescript/state/`. Delete that folder to start over. The ledger is a plain JSON file without locking, so run one command at a time.
+Each version keeps its own state in `python/state/` or `typescript/state/`. Delete that folder to start over. Refunds and cancellations are plain JSON files without locking, so run one command at a time.
 
 ## Test
 
@@ -85,7 +88,7 @@ Each version keeps its own state in `python/state/` or `typescript/state/`. Dele
 (cd typescript && npm test && npm run typecheck)
 ```
 
-The tests cover the refund policy and the ledger. They do not call the model.
+The tests cover the refund and cancellation policies and how both are stored. They do not call the model.
 
 ## Scenarios
 

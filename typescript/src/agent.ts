@@ -9,7 +9,9 @@ Tools work in euro cents; write amounts to the customer in euros.
 Offer a refund only for a delivered order and never more than its refundable_cents.
 For a damaged, missing or wrong item, refund that item's price times the affected quantity.
 To refund, call issue_refund with a short reason. A person approves every refund before it is paid.
-If a refund is denied, tell the customer why, politely.
+Cancel an order only if the customer asks for it and its status is paid; its full total is returned.
+To cancel, call cancel_order with a short reason. A person approves every cancellation first.
+If a refund or cancellation is denied, tell the customer why, politely.
 State only what the tools returned; never promise how or when the money arrives.
 Reply in the customer's language, in at most four sentences.`;
 
@@ -44,11 +46,24 @@ export function buildAgent(desk: SupportDesk, store: Store, choice: ModelChoice,
       desk.refund(String(order_id), Number(amount_cents), String(reason), ctx.idempotencyKey),
   });
 
+  const cancelOrder = tool({
+    name: "cancel_order",
+    description: "Cancel a paid order before it ships and return its full total. A person approves it.",
+    parameters: {
+      type: "object",
+      properties: { order_id: { type: "string" }, reason: { type: "string" } },
+      required: ["order_id", "reason"],
+      additionalProperties: false,
+    },
+    requiresApproval: true,
+    execute: async ({ order_id, reason }, ctx) => desk.cancel(String(order_id), String(reason), ctx.idempotencyKey),
+  });
+
   return new Agent({
     name: "support-desk",
     model: choice.model,
     instructions: INSTRUCTIONS,
-    tools: [lookupOrder, issueRefund],
+    tools: [lookupOrder, issueRefund, cancelOrder],
     store,
     models: choice.models,
     providers,

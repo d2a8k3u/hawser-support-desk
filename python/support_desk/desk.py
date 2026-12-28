@@ -1,9 +1,16 @@
 import json
 import os
+from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from support_desk.cancellations import (
+    Cancellation,
+    NotCancellable,
+    cancel_order,
+    with_cancellations,
+)
 from support_desk.refunds import (
     LineItem,
     Order,
@@ -15,9 +22,10 @@ from support_desk.refunds import (
 
 
 class SupportDesk:
-    def __init__(self, orders_path: Path, ledger_path: Path) -> None:
+    def __init__(self, orders_path: Path, ledger_path: Path, cancellations_path: Path) -> None:
         self._orders_path = orders_path
         self._ledger_path = ledger_path
+        self._cancellations_path = cancellations_path
 
     def order_summary(self, order_id: str) -> dict[str, object]:
         order = self._order(order_id)
@@ -35,31 +43,54 @@ class SupportDesk:
                 "rejection": outcome.rejection,
                 "refundable_cents": outcome.refundable_cents,
             }
-        self._save_ledger(outcome.ledger)
+        _save_entries(self._ledger_path, outcome.ledger)
         return {
             "status": "refunded",
             "order_id": outcome.refund.order_id,
             "amount_cents": outcome.refund.amount_cents,
         }
 
+    def cancel(self, order_id: str, reason: str, key: str) -> dict[str, object]:
+        outcome = cancel_order(self._order(order_id), self._cancellations(), key, reason)
+        if isinstance(outcome, NotCancellable):
+            return {
+                "status": "rejected",
+                "rejection": "not_cancellable",
+                "order_status": outcome.order_status,
+            }
+        _save_entries(self._cancellations_path, outcome.cancellations)
+        return {
+            "status": "cancelled",
+            "order_id": outcome.cancellation.order_id,
+            "amount_cents": outcome.cancellation.amount_cents,
+        }
+
     def _order(self, order_id: str) -> Order:
         for raw in json.loads(self._orders_path.read_text()):
             if raw["id"] == order_id:
-                return _parse_order(raw)
+                return with_cancellations(_parse_order(raw), self._cancellations())
         raise LookupError(f"Order {order_id} does not exist")
 
     def _ledger(self) -> tuple[Refund, ...]:
-        try:
-            entries = json.loads(self._ledger_path.read_text())
-        except FileNotFoundError:
-            return ()
-        return tuple(Refund(**entry) for entry in entries)
+        return tuple(Refund(**entry) for entry in _load_entries(self._ledger_path))
 
-    def _save_ledger(self, ledger: tuple[Refund, ...]) -> None:
-        self._ledger_path.parent.mkdir(parents=True, exist_ok=True)
-        pending = self._ledger_path.with_suffix(".tmp")
-        pending.write_text(json.dumps([asdict(refund) for refund in ledger], indent=2))
-        os.replace(pending, self._ledger_path)
+    def _cancellations(self) -> tuple[Cancellation, ...]:
+        return tuple(Cancellation(**entry) for entry in _load_entries(self._cancellations_path))
+
+
+def _load_entries(path: Path) -> list[dict[str, Any]]:
+    try:
+        entries: list[dict[str, Any]] = json.loads(path.read_text())
+    except FileNotFoundError:
+        return []
+    return entries
+
+
+def _save_entries(path: Path, entries: Sequence[Refund | Cancellation]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pending = path.with_suffix(".tmp")
+    pending.write_text(json.dumps([asdict(entry) for entry in entries], indent=2))
+    os.replace(pending, path)
 
 
 def _parse_order(raw: dict[str, Any]) -> Order:

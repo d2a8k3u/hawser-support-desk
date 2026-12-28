@@ -26,7 +26,7 @@ export function scratchDir(): string {
 }
 
 export function deskIn(state: string): SupportDesk {
-  return new SupportDesk(ORDERS_PATH, join(state, "refunds.json"));
+  return new SupportDesk(ORDERS_PATH, join(state, "refunds.json"), join(state, "cancellations.json"));
 }
 
 export function ledgerIn(state: string): readonly LedgerEntry[] {

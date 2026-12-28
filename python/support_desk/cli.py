@@ -33,11 +33,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ask.add_argument("message")
     ask.add_argument("--run-id")
 
-    approve = commands.add_parser("approve", help="approve a refund the agent asked for")
+    approve = commands.add_parser("approve", help="approve what the agent asked for")
     approve.add_argument("run_id")
     approve.add_argument("call_id")
 
-    deny = commands.add_parser("deny", help="deny a refund and tell the agent why")
+    deny = commands.add_parser("deny", help="deny it and tell the agent why")
     deny.add_argument("run_id")
     deny.add_argument("call_id")
     deny.add_argument("reason")
@@ -66,7 +66,7 @@ async def run_command(args: argparse.Namespace) -> RunResult:
     choice = choose_model(os.environ)
     store = SQLiteStore(STATE_DIR / "runs.db")
     providers = choice.providers()
-    desk = SupportDesk(ORDERS_PATH, STATE_DIR / "refunds.json")
+    desk = SupportDesk(ORDERS_PATH, STATE_DIR / "refunds.json", STATE_DIR / "cancellations.json")
     try:
         return await execute(build_agent(desk, store, choice, providers), args)
     finally:
