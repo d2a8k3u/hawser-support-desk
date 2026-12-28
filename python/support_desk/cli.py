@@ -32,6 +32,7 @@ from support_desk.run_store import (
     open_runs,
     open_store,
 )
+from support_desk.traces import open_tracer_provider
 
 ORDERS_PATH = Path(__file__).resolve().parents[2] / "orders.json"
 STATE_DIR = Path(__file__).resolve().parents[1] / "state"
@@ -104,13 +105,17 @@ async def run_command(args: argparse.Namespace) -> str:
     providers = choice.providers()
     desk = SupportDesk(ORDERS_PATH, STATE_DIR)
     authorizer = approval_authorizer(supervisors_from(os.environ))
-    agent = build_agent(desk, store, choice, providers, authorizer, parcel_carrier())
+    traces = open_tracer_provider(STATE_DIR / "traces.jsonl", os.environ)
+    tracer = traces.get_tracer("support-desk") if traces else None
+    agent = build_agent(desk, store, choice, providers, authorizer, parcel_carrier(), tracer=tracer)
     try:
         return await execute(agent, args)
     finally:
         await agent.aclose()
         await store.close()
         await providers.aclose()
+        if traces:
+            traces.shutdown()
 
 
 def describe(result: RunResult) -> str:

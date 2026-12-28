@@ -19,6 +19,7 @@ def test_only_a_paid_order_is_cancelled_and_its_full_total_returned(
     order = Order(
         id="1046",
         customer="Marek Horak",
+        email="marek@example.com",
         status=status,
         items=(LineItem("Hario V60 dripper", 2, 2000), LineItem("Filters", 1, 1000)),
     )

@@ -12,6 +12,7 @@ def write_order(folder: Path, order_id: str, status: str) -> None:
     order = {
         "id": order_id,
         "customer": "Petr Svoboda",
+        "email": "petr@example.com",
         "status": status,
         "items": [
             {"name": "Hario V60 dripper", "quantity": 1, "price_cents": 2490},

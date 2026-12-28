@@ -4,7 +4,7 @@ from support_desk.desk import SupportDesk
 
 
 def lookup_order_tool(desk: SupportDesk) -> Tool:
-    @tool
+    @tool(redact=("/email",))
     def lookup_order(order_id: str) -> dict[str, object]:
         """Look up an order: status, items, total and what can still be refunded, in euro cents."""
         return desk.order_summary(order_id)

@@ -124,6 +124,7 @@ def _parse_order(raw: dict[str, Any]) -> Order:
     return Order(
         id=raw["id"],
         customer=raw["customer"],
+        email=raw["email"],
         status=raw["status"],
         items=tuple(LineItem(**item) for item in raw["items"]),
     )

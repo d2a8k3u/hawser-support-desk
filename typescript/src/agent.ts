@@ -1,4 +1,12 @@
-import { Agent, type ApprovalAuthorizer, type McpStdio, type Providers, type Store } from "hawser-agents";
+import type { Tracer } from "@opentelemetry/api";
+import {
+  Agent,
+  type ApprovalAuthorizer,
+  type McpStdio,
+  type Memory,
+  type Providers,
+  type Store,
+} from "hawser-agents";
 
 import { TRACK_PARCEL } from "./carrier.ts";
 import type { SupportDesk } from "./desk.ts";
@@ -19,6 +27,8 @@ A person approves every voucher first. Give the customer the voucher code the to
 If the voucher call was interrupted, do not repeat it; say that a colleague will check it.
 If a refund, cancellation or voucher is denied, tell the customer why, politely.
 Ask the barista about brewing, grinding or storing coffee instead of answering yourself.
+If you have memory tools, search them for the customer's preferences before you answer about coffee,
+and save a preference the customer tells you. Never save order details, contacts or payment data.
 State only what the tools returned; never promise how or when the money arrives.
 Reply in the language the customer wrote in, whatever their name, in at most four sentences.`;
 
@@ -33,7 +43,16 @@ const PERMISSIONS = {
     { tool: "issue_voucher" },
     { tool: "barista" },
     { tool: TRACK_PARCEL },
+    { tool: "memory_search" },
+    { tool: "memory_write" },
   ],
+};
+
+export type AgentExtras = {
+  readonly approvalAuthorizer?: ApprovalAuthorizer;
+  readonly carrier?: McpStdio;
+  readonly memory?: Memory;
+  readonly tracer?: Tracer;
 };
 
 export function buildAgent(
@@ -41,8 +60,7 @@ export function buildAgent(
   store: Store,
   choice: ModelChoice,
   providers: Providers,
-  approvalAuthorizer?: ApprovalAuthorizer,
-  carrier?: McpStdio,
+  { approvalAuthorizer, carrier, memory, tracer }: AgentExtras = {},
 ): Agent {
   const barista = new Agent({
     name: "barista",
@@ -50,6 +68,7 @@ export function buildAgent(
     instructions: BARISTA_INSTRUCTIONS,
     models: choice.models,
     providers,
+    tracer,
   });
   return new Agent({
     name: "support-desk",
@@ -68,5 +87,7 @@ export function buildAgent(
     models: choice.models,
     providers,
     approvalAuthorizer,
+    memory,
+    tracer,
   });
 }

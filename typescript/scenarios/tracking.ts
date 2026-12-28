@@ -10,7 +10,7 @@ import { check, chosenModel, deskIn, entriesIn, scratchDir } from "./common.ts";
 const state = scratchDir();
 const choice = chosenModel();
 const store = new SqliteStore(join(state, "runs.db"));
-const agent = buildAgent(deskIn(state), store, choice, providersFor(choice), undefined, parcelCarrier());
+const agent = buildAgent(deskIn(state), store, choice, providersFor(choice), { carrier: parcelCarrier() });
 try {
   const tracked = await agent.run("Where is the parcel of my order 1043 right now?");
   console.log(tracked.output);

@@ -2,12 +2,14 @@
   {
     "id": "1041",
     "customer": "Jana Novak",
+    "email": "jana.novak@example.com",
     "status": "delivered",
     "items": [{ "name": "Ethiopia Yirgacheffe 250 g", "quantity": 2, "price_cents": 1490 }]
   },
   {
     "id": "1042",
     "customer": "Petr Svoboda",
+    "email": "petr.svoboda@example.com",
     "status": "delivered",
     "items": [
       { "name": "Hario V60 dripper", "quantity": 1, "price_cents": 2490 },
@@ -17,18 +19,21 @@
   {
     "id": "1043",
     "customer": "Eva Dvorak",
+    "email": "eva.dvorak@example.com",
     "status": "shipped",
     "items": [{ "name": "Kenya AA 500 g", "quantity": 1, "price_cents": 2290 }]
   },
   {
     "id": "1044",
     "customer": "Tomas Cerny",
+    "email": "tomas.cerny@example.com",
     "status": "cancelled",
     "items": [{ "name": "Comandante C40 grinder", "quantity": 1, "price_cents": 24900 }]
   },
   {
     "id": "1045",
     "customer": "Lucie Prochazka",
+    "email": "lucie.prochazka@example.com",
     "status": "delivered",
     "items": [
       { "name": "Brazil Cerrado 1 kg", "quantity": 2, "price_cents": 2990 },
@@ -38,6 +43,7 @@
   {
     "id": "1046",
     "customer": "Marek Horak",
+    "email": "marek.horak@example.com",
     "status": "paid",
     "items": [{ "name": "Guatemala Antigua 1 kg", "quantity": 1, "price_cents": 3590 }]
   }

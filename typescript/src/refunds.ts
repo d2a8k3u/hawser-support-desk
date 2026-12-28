@@ -6,6 +6,7 @@ export type LineItem = { readonly name: string; readonly quantity: number; reado
 export type Order = {
   readonly id: string;
   readonly customer: string;
+  readonly email: string;
   readonly status: OrderStatus;
   readonly items: readonly LineItem[];
 };

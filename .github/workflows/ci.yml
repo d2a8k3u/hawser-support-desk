@@ -21,6 +21,15 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.11", "3.15"]
+    env:
+      SUPPORT_DESK_PG_DSN: postgresql://postgres@127.0.0.1:5432/postgres
+    services:
+      postgres:
+        image: pgvector/pgvector:1.0.0-pg17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["127.0.0.1:5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-timeout 5s --health-retries 15
     defaults:
       run:
         working-directory: python
@@ -42,6 +51,15 @@ jobs:
   typescript:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      SUPPORT_DESK_PG_DSN: postgresql://postgres@127.0.0.1:5432/postgres
+    services:
+      postgres:
+        image: pgvector/pgvector:1.0.0-pg17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["127.0.0.1:5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-timeout 5s --health-retries 15
     defaults:
       run:
         working-directory: typescript

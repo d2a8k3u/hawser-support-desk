@@ -91,6 +91,18 @@ SUPPORT_DESK_JOURNAL_KEYS=<key>
 
 To rotate, put the new key first and keep the old one after a comma: new entries use the first key, and every listed key can read. A run whose key is gone cannot be read again. Runs stored before you set a key are rejected, so delete `state/runs.db` first if you have any. `refunds.json`, `cancellations.json` and `vouchers.json` are not encrypted.
 
+## Trace the runs
+
+Set `SUPPORT_DESK_TRACES=1` and every command appends its OpenTelemetry spans to `state/traces.jsonl`, one JSON object per line: each model call, tool call and barista question with its duration, its parent span and the tokens used. Spans hold no customer messages. Delete the file when it grows too large.
+
+## Customer data
+
+Orders carry the customer's email, but `lookup_order` marks it with `redact`, so neither the model nor the stored run gets it.
+
+The agent can remember a customer's preferences between runs, such as the brewer they own. This needs Postgres with pgvector and is not connected to the commands above; the `memory` scenario shows it. Each customer has a separate namespace. `forget_customer` (`forgetCustomer` in TypeScript) deletes the runs you name and every fact they saved, so keep the run ids of each customer.
+
+Facts are found by the words they share with the question, which needs no embedding model. For a real shop, replace the embedding function in `customer_memory.py` or `customer-memory.ts` with one that understands meaning. The memory tables are not encrypted.
+
 ## How it works
 
 | Python | TypeScript | Contents |
@@ -104,6 +116,8 @@ To rotate, put the new key first and keep the old one after a comma: new entries
 | `support_desk/model_choice.py` | `src/model-choice.ts` | The model and provider settings behind each `SUPPORT_DESK_PROVIDER` value. |
 | `support_desk/approvals.py` | `src/approvals.ts` | Who may approve what: the €50 limit and the supervisors. |
 | `support_desk/run_store.py` | `src/run-store.ts` | Opens `state/runs.db` with the encryption keys and the limit of 20 unfinished runs. |
+| `support_desk/customer_memory.py` | `src/customer-memory.ts` | What the agent remembers about a customer, and how to forget it. |
+| `support_desk/traces.py` | `src/traces.ts` | Writes spans to `state/traces.jsonl`. |
 | `support_desk/agent.py` | `src/agent.ts` | The agent: instructions, permissions and the barista, a second agent it asks about coffee. |
 | `support_desk/tools.py` | `src/tools.ts` | The tools the agent and the returns workflow call. |
 | `support_desk/returns.py` | `src/returns.ts` | The returns workflow: check the order and the parcel, refund after approval, write the reply. |
@@ -122,7 +136,7 @@ Each version keeps its own state in `python/state/` or `typescript/state/`. Dele
 (cd typescript && npm test && npm run typecheck)
 ```
 
-The tests cover the refund, cancellation, voucher and approval policies, and run the agent through approval, closing, purging, key rotation, two shops on one store, a crash of the carrier server, an interrupted voucher and the returns workflow. A scripted model server on your machine stands in for the real model, so they need no API key.
+The tests cover the refund, cancellation, voucher and approval policies, and run the agent through approval, closing, purging, key rotation, two shops on one store, a crash of the carrier server, an interrupted voucher, the returns workflow, the hidden email, tracing and customer memory. The memory test is skipped unless `SUPPORT_DESK_PG_DSN` is set (see [Scenarios](#scenarios)). A scripted model server on your machine stands in for the real model, so they need no API key.
 
 ## Scenarios
 
@@ -137,6 +151,7 @@ Each scenario runs the agent on the model `SUPPORT_DESK_PROVIDER` picks, prints 
 | `tracking` | The agent tracks a parcel through the carrier's MCP server, then a voucher waits for approval and the customer gets its code. |
 | `barista` | The support agent asks the barista, whose answer streams through it. |
 | `returns` | The returns workflow refuses a parcel that is still on its way and refunds a delivered order after approval. |
+| `memory` | The agent saves a customer's preference and recalls it in a later run; another customer's run does not see it, and nothing is left after the customer is forgotten. |
 | `postgres` | A run started in one process is approved in another, on a Postgres store. |
 | `crash_in_tool` (`crash-in-tool` in TypeScript) | The process dies after the refund is written but before the tool returns; `resume` runs the tool again and the ledger still holds one refund. |
 
@@ -145,7 +160,7 @@ Each scenario runs the agent on the model `SUPPORT_DESK_PROVIDER` picks, prints 
 (cd typescript && npm run scenario -- scenarios/<name>.ts)
 ```
 
-The `postgres` scenario needs a database. This starts one that accepts any connection from your machine without a password:
+The `postgres` and `memory` scenarios need a database. This starts one that accepts any connection from your machine without a password:
 
 ```
 docker run -d --rm --name support-desk-pg -p 127.0.0.1:55433:5432 -e POSTGRES_HOST_AUTH_METHOD=trust pgvector/pgvector:1.0.0-pg17

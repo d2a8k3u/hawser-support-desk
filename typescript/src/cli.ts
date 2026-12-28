@@ -21,6 +21,7 @@ import { parcelCarrier } from "./carrier.ts";
 import { ORDERS_PATH, SupportDesk } from "./desk.ts";
 import { UnknownProvider, chooseModel, providersFor } from "./model-choice.ts";
 import { InvalidJournalKeys, JOURNAL_KEYS_VARIABLE, OPEN_RUN_CAP, openRuns, openStore } from "./run-store.ts";
+import { openTracerProvider } from "./traces.ts";
 
 const STATE_DIR = fileURLToPath(new URL("../state/", import.meta.url));
 const COMMAND = "npm run desk --";
@@ -98,13 +99,18 @@ async function runCommand(command: Command): Promise<string> {
   const choice = chooseModel(process.env);
   const store = openStore(`${STATE_DIR}runs.db`, process.env);
   const desk = new SupportDesk(ORDERS_PATH, STATE_DIR);
-  const authorizer = approvalAuthorizer(supervisorsFrom(process.env));
-  const agent = buildAgent(desk, store, choice, providersFor(choice), authorizer, parcelCarrier());
+  const traces = openTracerProvider(`${STATE_DIR}traces.jsonl`, process.env);
+  const agent = buildAgent(desk, store, choice, providersFor(choice), {
+    approvalAuthorizer: approvalAuthorizer(supervisorsFrom(process.env)),
+    carrier: parcelCarrier(),
+    tracer: traces?.getTracer("support-desk"),
+  });
   try {
     return await execute(agent, command);
   } finally {
     await agent.close();
     await store.close();
+    await traces?.shutdown();
   }
 }
 
