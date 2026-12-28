@@ -1,19 +1,40 @@
-import { Agent, tool, type ApprovalAuthorizer, type Providers, type Store } from "hawser-agents";
+import { Agent, type ApprovalAuthorizer, type McpStdio, type Providers, type Store } from "hawser-agents";
 
+import { TRACK_PARCEL } from "./carrier.ts";
 import type { SupportDesk } from "./desk.ts";
 import type { ModelChoice } from "./model-choice.ts";
+import { cancelOrderTool, issueRefundTool, issueVoucherTool, lookupOrderTool } from "./tools.ts";
 
 const INSTRUCTIONS = `You are the customer support agent of Kotva Coffee, a small online coffee shop.
 Look up the order before you say anything about it.
+If you have a parcel tracking tool, track the parcel of a shipped order before you say where it is.
 Tools work in euro cents; write amounts to the customer in euros.
 Offer a refund only for a delivered order and never more than its refundable_cents.
 For a damaged, missing or wrong item, refund that item's price times the affected quantity.
 To refund, call issue_refund with a short reason. A person approves every refund before it is paid.
 Cancel an order only if the customer asks for it and its status is paid; its full total is returned.
 To cancel, call cancel_order with a short reason. A person approves every cancellation first.
-If a refund or cancellation is denied, tell the customer why, politely.
+If a parcel is delayed and the customer wants compensation, call issue_voucher once for 500 cents.
+A person approves every voucher first. Give the customer the voucher code the tool returns.
+If the voucher call was interrupted, do not repeat it; say that a colleague will check it.
+If a refund, cancellation or voucher is denied, tell the customer why, politely.
+Ask the barista about brewing, grinding or storing coffee instead of answering yourself.
 State only what the tools returned; never promise how or when the money arrives.
-Reply in the customer's language, in at most four sentences.`;
+Reply in the language the customer wrote in, whatever their name, in at most four sentences.`;
+
+const BARISTA_INSTRUCTIONS = `You are the barista of Kotva Coffee, a small online coffee shop.
+Answer one question about brewing, grinding or storing coffee, in at most two sentences.`;
+
+const PERMISSIONS = {
+  allow: [
+    { tool: "lookup_order" },
+    { tool: "issue_refund" },
+    { tool: "cancel_order" },
+    { tool: "issue_voucher" },
+    { tool: "barista" },
+    { tool: TRACK_PARCEL },
+  ],
+};
 
 export function buildAgent(
   desk: SupportDesk,
@@ -21,55 +42,28 @@ export function buildAgent(
   choice: ModelChoice,
   providers: Providers,
   approvalAuthorizer?: ApprovalAuthorizer,
+  carrier?: McpStdio,
 ): Agent {
-  const lookupOrder = tool({
-    name: "lookup_order",
-    description: "Look up an order: status, items, total and what can still be refunded, in euro cents.",
-    parameters: {
-      type: "object",
-      properties: { order_id: { type: "string" } },
-      required: ["order_id"],
-      additionalProperties: false,
-    },
-    execute: async ({ order_id }) => desk.orderSummary(String(order_id)),
+  const barista = new Agent({
+    name: "barista",
+    model: choice.model,
+    instructions: BARISTA_INSTRUCTIONS,
+    models: choice.models,
+    providers,
   });
-
-  const issueRefund = tool({
-    name: "issue_refund",
-    description: "Refund part or all of a delivered order, in euro cents. A person approves it first.",
-    parameters: {
-      type: "object",
-      properties: {
-        order_id: { type: "string" },
-        amount_cents: { type: "integer" },
-        reason: { type: "string" },
-      },
-      required: ["order_id", "amount_cents", "reason"],
-      additionalProperties: false,
-    },
-    requiresApproval: true,
-    execute: async ({ order_id, amount_cents, reason }, ctx) =>
-      desk.refund(String(order_id), Number(amount_cents), String(reason), ctx.idempotencyKey),
-  });
-
-  const cancelOrder = tool({
-    name: "cancel_order",
-    description: "Cancel a paid order before it ships and return its full total. A person approves it.",
-    parameters: {
-      type: "object",
-      properties: { order_id: { type: "string" }, reason: { type: "string" } },
-      required: ["order_id", "reason"],
-      additionalProperties: false,
-    },
-    requiresApproval: true,
-    execute: async ({ order_id, reason }, ctx) => desk.cancel(String(order_id), String(reason), ctx.idempotencyKey),
-  });
-
   return new Agent({
     name: "support-desk",
     model: choice.model,
     instructions: INSTRUCTIONS,
-    tools: [lookupOrder, issueRefund, cancelOrder],
+    tools: [
+      lookupOrderTool(desk),
+      issueRefundTool(desk),
+      cancelOrderTool(desk),
+      issueVoucherTool(desk),
+      barista.asTool({ description: "Ask one question about brewing, grinding or storing." }),
+    ],
+    mcp: carrier === undefined ? [] : [carrier],
+    permissions: PERMISSIONS,
     store,
     models: choice.models,
     providers,

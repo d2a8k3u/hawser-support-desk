@@ -26,10 +26,14 @@ export function scratchDir(): string {
 }
 
 export function deskIn(state: string): SupportDesk {
-  return new SupportDesk(ORDERS_PATH, join(state, "refunds.json"), join(state, "cancellations.json"));
+  return new SupportDesk(ORDERS_PATH, state);
 }
 
 export function ledgerIn(state: string): readonly LedgerEntry[] {
-  const path = join(state, "refunds.json");
-  return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as LedgerEntry[]) : [];
+  return entriesIn<LedgerEntry>(state, "refunds.json");
+}
+
+export function entriesIn<Entry>(state: string, fileName: string): readonly Entry[] {
+  const path = join(state, fileName);
+  return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as Entry[]) : [];
 }

@@ -1,9 +1,11 @@
+import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { cancelOrder, withCancellations, type Cancellation } from "./cancellations.ts";
 import { issueRefund, refundableCents, totalCents, type Order, type OrderStatus, type Refund } from "./refunds.ts";
+import { VOUCHER_LIMIT_CENTS, voucherRejection, type Voucher } from "./vouchers.ts";
 
 export const ORDERS_PATH = fileURLToPath(new URL("../../orders.json", import.meta.url));
 
@@ -21,15 +23,19 @@ type StoredEntry = {
   readonly reason: string;
 };
 
+type StoredVoucher = { readonly code: string; readonly order_id: string; readonly amount_cents: number };
+
 export class SupportDesk {
   readonly #ordersPath: string;
   readonly #ledgerPath: string;
   readonly #cancellationsPath: string;
+  readonly #vouchersPath: string;
 
-  constructor(ordersPath: string, ledgerPath: string, cancellationsPath: string) {
+  constructor(ordersPath: string, stateDir: string) {
     this.#ordersPath = ordersPath;
-    this.#ledgerPath = ledgerPath;
-    this.#cancellationsPath = cancellationsPath;
+    this.#ledgerPath = join(stateDir, "refunds.json");
+    this.#cancellationsPath = join(stateDir, "cancellations.json");
+    this.#vouchersPath = join(stateDir, "vouchers.json");
   }
 
   async orderSummary(orderId: string): Promise<Record<string, unknown>> {
@@ -42,6 +48,11 @@ export class SupportDesk {
       total_cents: totalCents(order),
       refundable_cents: refundableCents(order, await loadEntries(this.#ledgerPath)),
     };
+  }
+
+  async quoteReturn(orderId: string, reason: string): Promise<Record<string, unknown>> {
+    const amountCents = refundableCents(await this.#order(orderId), await loadEntries(this.#ledgerPath));
+    return { eligible: amountCents > 0, refund: { order_id: orderId, amount_cents: amountCents, reason } };
   }
 
   async refund(orderId: string, amountCents: number, reason: string, key: string): Promise<Record<string, unknown>> {
@@ -68,6 +79,18 @@ export class SupportDesk {
     };
   }
 
+  async issueVoucher(orderId: string, amountCents: number): Promise<Record<string, unknown>> {
+    const order = await this.#order(orderId);
+    const rejection = voucherRejection(amountCents);
+    if (rejection !== undefined) {
+      return { status: "rejected", rejection, limit_cents: VOUCHER_LIMIT_CENTS };
+    }
+    const code = `KOTVA-${randomBytes(4).toString("hex").toUpperCase()}`;
+    const voucher = storedVoucher({ code, orderId: order.id, amountCents });
+    await saveRows(this.#vouchersPath, [...(await loadRows<StoredVoucher>(this.#vouchersPath)), voucher]);
+    return { status: "issued", ...voucher };
+  }
+
   async #order(orderId: string): Promise<Order> {
     const orders = JSON.parse(await readFile(this.#ordersPath, "utf8")) as readonly StoredOrder[];
     const stored = orders.find((order) => order.id === orderId);
@@ -84,17 +107,12 @@ export class SupportDesk {
   }
 }
 
+function storedVoucher({ code, orderId, amountCents }: Voucher): StoredVoucher {
+  return { code, order_id: orderId, amount_cents: amountCents };
+}
+
 async function loadEntries(path: string): Promise<readonly (Refund & Cancellation)[]> {
-  let text: string;
-  try {
-    text = await readFile(path, "utf8");
-  } catch (error) {
-    if (isMissingFile(error)) {
-      return [];
-    }
-    throw error;
-  }
-  return (JSON.parse(text) as readonly StoredEntry[]).map((entry) => ({
+  return (await loadRows<StoredEntry>(path)).map((entry) => ({
     key: entry.key,
     orderId: entry.order_id,
     amountCents: entry.amount_cents,
@@ -109,9 +127,24 @@ async function saveEntries(path: string, entries: readonly (Refund | Cancellatio
     amount_cents: entry.amountCents,
     reason: entry.reason,
   }));
+  await saveRows(path, stored);
+}
+
+async function loadRows<Row>(path: string): Promise<readonly Row[]> {
+  try {
+    return JSON.parse(await readFile(path, "utf8")) as readonly Row[];
+  } catch (error) {
+    if (isMissingFile(error)) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+async function saveRows(path: string, rows: readonly (StoredEntry | StoredVoucher)[]): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const pending = `${path}.tmp`;
-  await writeFile(pending, JSON.stringify(stored, null, 2));
+  await writeFile(pending, JSON.stringify(rows, null, 2));
   await rename(pending, path);
 }
 

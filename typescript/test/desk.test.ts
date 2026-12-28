@@ -13,8 +13,7 @@ beforeEach(async () => {
 afterEach(() => rm(dir, { recursive: true }));
 
 function openDesk(): SupportDesk {
-  const state = join(dir, "state");
-  return new SupportDesk(join(dir, "orders.json"), join(state, "refunds.json"), join(state, "cancellations.json"));
+  return new SupportDesk(join(dir, "orders.json"), join(dir, "state"));
 }
 
 async function writeOrder(id: string, status: string): Promise<void> {
