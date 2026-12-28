@@ -1,4 +1,4 @@
-import { Agent, tool, type Providers, type Store } from "hawser-agents";
+import { Agent, tool, type ApprovalAuthorizer, type Providers, type Store } from "hawser-agents";
 
 import type { SupportDesk } from "./desk.ts";
 import type { ModelChoice } from "./model-choice.ts";
@@ -15,7 +15,13 @@ If a refund or cancellation is denied, tell the customer why, politely.
 State only what the tools returned; never promise how or when the money arrives.
 Reply in the customer's language, in at most four sentences.`;
 
-export function buildAgent(desk: SupportDesk, store: Store, choice: ModelChoice, providers: Providers): Agent {
+export function buildAgent(
+  desk: SupportDesk,
+  store: Store,
+  choice: ModelChoice,
+  providers: Providers,
+  approvalAuthorizer?: ApprovalAuthorizer,
+): Agent {
   const lookupOrder = tool({
     name: "lookup_order",
     description: "Look up an order: status, items, total and what can still be refunded, in euro cents.",
@@ -67,5 +73,6 @@ export function buildAgent(desk: SupportDesk, store: Store, choice: ModelChoice,
     store,
     models: choice.models,
     providers,
+    approvalAuthorizer,
   });
 }
