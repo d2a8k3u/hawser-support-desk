@@ -1,5 +1,5 @@
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -9,8 +9,11 @@ from hawser_agents import ModelSettings, ProviderConfig
 from support_desk.model_choice import ModelChoice
 
 MODEL = "local:scripted"
-ORDER_ID = "1042"
-REFUND_COMMAND = "refund "
+CALL_COMMAND = "call "
+
+
+def ask_to_call(tool: str, **arguments: object) -> str:
+    return f"{CALL_COMMAND}{tool} {json.dumps(arguments)}"
 
 
 @contextmanager
@@ -33,21 +36,11 @@ def scripted_model() -> Iterator[ModelChoice]:
 class ScriptedReplies(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        last = request["messages"][-1]
-        is_refund = last["role"] == "user" and last["content"].startswith(REFUND_COMMAND)
-        if is_refund:
-            message = refund_call(int(last["content"].removeprefix(REFUND_COMMAND)))
-        else:
-            message = {"role": "assistant", "content": "Done."}
+        message = reply_to(request["messages"][-1])
+        finish_reason = "tool_calls" if "tool_calls" in message else "stop"
         body = json.dumps(
             {
-                "choices": [
-                    {
-                        "index": 0,
-                        "message": message,
-                        "finish_reason": "tool_calls" if is_refund else "stop",
-                    }
-                ],
+                "choices": [{"index": 0, "message": message, "finish_reason": finish_reason}],
                 "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
             }
         ).encode()
@@ -61,11 +54,10 @@ class ScriptedReplies(BaseHTTPRequestHandler):
         pass
 
 
-def refund_call(amount_cents: int) -> dict[str, object]:
-    arguments = {"order_id": ORDER_ID, "amount_cents": amount_cents, "reason": "damaged"}
-    function = {"name": "issue_refund", "arguments": json.dumps(arguments)}
-    return {
-        "role": "assistant",
-        "content": None,
-        "tool_calls": [{"id": "call-1", "type": "function", "function": function}],
-    }
+def reply_to(last: Mapping[str, str]) -> dict[str, object]:
+    content = last["content"]
+    if last["role"] != "user" or not content.startswith(CALL_COMMAND):
+        return {"role": "assistant", "content": f"Heard: {content}"}
+    tool, arguments = content.removeprefix(CALL_COMMAND).split(" ", 1)
+    call = {"id": "call-1", "type": "function", "function": {"name": tool, "arguments": arguments}}
+    return {"role": "assistant", "content": None, "tool_calls": [call]}

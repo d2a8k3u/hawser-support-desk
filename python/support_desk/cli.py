@@ -22,6 +22,7 @@ from hawser_agents import (
 
 from support_desk.agent import build_agent
 from support_desk.approvals import SUPERVISORS_VARIABLE, approval_authorizer, supervisors_from
+from support_desk.carrier import parcel_carrier
 from support_desk.desk import SupportDesk
 from support_desk.model_choice import UnknownProvider, choose_model
 from support_desk.run_store import (
@@ -101,11 +102,13 @@ async def run_command(args: argparse.Namespace) -> str:
     choice = choose_model(os.environ)
     store = open_store(STATE_DIR / "runs.db", os.environ)
     providers = choice.providers()
-    desk = SupportDesk(ORDERS_PATH, STATE_DIR / "refunds.json", STATE_DIR / "cancellations.json")
+    desk = SupportDesk(ORDERS_PATH, STATE_DIR)
     authorizer = approval_authorizer(supervisors_from(os.environ))
+    agent = build_agent(desk, store, choice, providers, authorizer, parcel_carrier())
     try:
-        return await execute(build_agent(desk, store, choice, providers, authorizer), args)
+        return await execute(agent, args)
     finally:
+        await agent.aclose()
         await store.close()
         await providers.aclose()
 

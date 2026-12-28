@@ -1,0 +1,6 @@
+[
+  { "order_id": "1041", "status": "delivered", "location": "Prague" },
+  { "order_id": "1042", "status": "delivered", "location": "Olomouc" },
+  { "order_id": "1043", "status": "delayed", "location": "Brno depot" },
+  { "order_id": "1045", "status": "delivered", "location": "Ostrava" }
+]

@@ -5,8 +5,7 @@ from support_desk.desk import SupportDesk
 
 
 def open_desk(folder: Path) -> SupportDesk:
-    state = folder / "state"
-    return SupportDesk(folder / "orders.json", state / "refunds.json", state / "cancellations.json")
+    return SupportDesk(folder / "orders.json", folder / "state")
 
 
 def write_order(folder: Path, order_id: str, status: str) -> None:
