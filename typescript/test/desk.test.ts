@@ -20,6 +20,7 @@ async function writeOrder(id: string, status: string): Promise<void> {
   const order = {
     id,
     customer: "Petr Svoboda",
+    email: "petr@example.com",
     status,
     items: [
       { name: "Hario V60 dripper", quantity: 1, price_cents: 2490 },

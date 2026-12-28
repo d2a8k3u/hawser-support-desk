@@ -15,6 +15,7 @@ describe("only a paid order is cancelled and its full total returned", () => {
       const order = {
         id: "1046",
         customer: "Marek Horak",
+        email: "marek@example.com",
         status,
         items: [
           { name: "Hario V60 dripper", quantity: 2, priceCents: 2000 },

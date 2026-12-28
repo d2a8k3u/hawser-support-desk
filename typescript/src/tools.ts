@@ -12,6 +12,7 @@ export function lookupOrderTool(desk: SupportDesk): Tool {
       required: ["order_id"],
       additionalProperties: false,
     },
+    redact: ["/email"],
     execute: async ({ order_id }) => desk.orderSummary(String(order_id)),
   });
 }

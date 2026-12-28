@@ -12,6 +12,7 @@ export const ORDERS_PATH = fileURLToPath(new URL("../../orders.json", import.met
 type StoredOrder = {
   readonly id: string;
   readonly customer: string;
+  readonly email: string;
   readonly status: OrderStatus;
   readonly items: readonly { readonly name: string; readonly quantity: number; readonly price_cents: number }[];
 };
@@ -43,6 +44,7 @@ export class SupportDesk {
     return {
       id: order.id,
       customer: order.customer,
+      email: order.email,
       status: order.status,
       items: order.items.map((item) => ({ name: item.name, quantity: item.quantity, price_cents: item.priceCents })),
       total_cents: totalCents(order),
@@ -100,6 +102,7 @@ export class SupportDesk {
     const order = {
       id: stored.id,
       customer: stored.customer,
+      email: stored.email,
       status: stored.status,
       items: stored.items.map((item) => ({ name: item.name, quantity: item.quantity, priceCents: item.price_cents })),
     };

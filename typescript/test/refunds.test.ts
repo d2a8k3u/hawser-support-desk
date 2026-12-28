@@ -9,6 +9,7 @@ function order(status: OrderStatus = "delivered"): Order {
   return {
     id: "1042",
     customer: "Petr Svoboda",
+    email: "petr@example.com",
     status,
     items: [
       { name: "Hario V60 dripper", quantity: 2, priceCents: 2000 },

@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import type { Agent, McpStdio, Workflow } from "hawser-agents";
 
-import { buildAgent } from "../src/agent.ts";
+import { buildAgent, type AgentExtras } from "../src/agent.ts";
 import { approvalAuthorizer } from "../src/approvals.ts";
 import type { SupportDesk } from "../src/desk.ts";
 import { providersFor, type ModelChoice } from "../src/model-choice.ts";
@@ -14,16 +14,15 @@ import { askToCall } from "./scripted-model.ts";
 const SUPERVISORS = new Set(["boss"]);
 const ITEMS = [{ name: "Comandante C40 grinder", quantity: 1, price_cents: 24900 }];
 const ORDERS = [
-  { id: "1042", customer: "Petr Svoboda", status: "delivered", items: ITEMS },
-  { id: "1043", customer: "Eva Dvorak", status: "shipped", items: ITEMS },
+  { id: "1042", customer: "Petr Svoboda", email: "petr@example.com", status: "delivered", items: ITEMS },
+  { id: "1043", customer: "Eva Dvorak", email: "eva@example.com", status: "shipped", items: ITEMS },
 ];
 
-type Setup = {
+type Setup = Omit<AgentExtras, "approvalAuthorizer"> & {
   readonly dir: string;
   readonly desk: SupportDesk;
   readonly choice: ModelChoice;
   readonly journalKeys?: string;
-  readonly carrier?: McpStdio;
 };
 
 export async function writeOrders(dir: string): Promise<string> {
@@ -37,10 +36,13 @@ export function askForRefund(amountCents: number): string {
 }
 
 export async function withAgent<T>(setup: Setup, use: (agent: Agent) => Promise<T>): Promise<T> {
-  const { dir, desk, choice, journalKeys, carrier } = setup;
+  const { dir, desk, choice, journalKeys, ...extras } = setup;
   const store = openStore(join(dir, "runs.db"), { SUPPORT_DESK_JOURNAL_KEYS: journalKeys });
   const providers = providersFor(choice);
-  const agent = buildAgent(desk, store, choice, providers, approvalAuthorizer(SUPERVISORS), carrier);
+  const agent = buildAgent(desk, store, choice, providers, {
+    ...extras,
+    approvalAuthorizer: approvalAuthorizer(SUPERVISORS),
+  });
   try {
     return await use(agent);
   } finally {
