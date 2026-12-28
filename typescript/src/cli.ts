@@ -22,8 +22,8 @@ const COMMAND = "npm run desk --";
 const USAGE = `usage: ${COMMAND} <command>
 
   ask "<customer message>" [--run-id <id>]   answer a customer message
-  approve <run-id> <call-id>                 approve a refund the agent asked for
-  deny <run-id> <call-id> "<reason>"         deny a refund and tell the agent why
+  approve <run-id> <call-id>                 approve what the agent asked for
+  deny <run-id> <call-id> "<reason>"         deny it and tell the agent why
   show <run-id>                              show where a run stands`;
 
 type Command =
@@ -72,7 +72,7 @@ async function runCommand(command: Command): Promise<RunResult> {
   mkdirSync(STATE_DIR, { recursive: true });
   const choice = chooseModel(process.env);
   const store = new SqliteStore(`${STATE_DIR}runs.db`);
-  const desk = new SupportDesk(ORDERS_PATH, `${STATE_DIR}refunds.json`);
+  const desk = new SupportDesk(ORDERS_PATH, `${STATE_DIR}refunds.json`, `${STATE_DIR}cancellations.json`);
   const agent = buildAgent(desk, store, choice, providersFor(choice));
   try {
     return await execute(agent, command);
