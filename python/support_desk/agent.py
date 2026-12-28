@@ -1,4 +1,4 @@
-from hawser_agents import Agent, Providers, ToolContext, tool
+from hawser_agents import Agent, ApprovalAuthorizer, Providers, ToolContext, tool
 from hawser_agents.stores import Store
 
 from support_desk.desk import SupportDesk
@@ -19,7 +19,11 @@ Reply in the customer's language, in at most four sentences."""
 
 
 def build_agent(
-    desk: SupportDesk, store: Store, choice: ModelChoice, providers: Providers
+    desk: SupportDesk,
+    store: Store,
+    choice: ModelChoice,
+    providers: Providers,
+    approval_authorizer: ApprovalAuthorizer | None = None,
 ) -> Agent:
     @tool
     def lookup_order(order_id: str) -> dict[str, object]:
@@ -46,4 +50,5 @@ def build_agent(
         store=store,
         models=choice.settings,
         providers=providers,
+        approval_authorizer=approval_authorizer,
     )
