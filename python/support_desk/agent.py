@@ -1,5 +1,14 @@
-from hawser_agents import Agent, ApprovalAuthorizer, McpStdio, Permissions, Providers, Rule
+from hawser_agents import (
+    Agent,
+    ApprovalAuthorizer,
+    McpStdio,
+    Memory,
+    Permissions,
+    Providers,
+    Rule,
+)
 from hawser_agents.stores import Store
+from opentelemetry.trace import Tracer
 
 from support_desk.carrier import TRACK_PARCEL
 from support_desk.desk import SupportDesk
@@ -26,6 +35,8 @@ A person approves every voucher first. Give the customer the voucher code the to
 If the voucher call was interrupted, do not repeat it; say that a colleague will check it.
 If a refund, cancellation or voucher is denied, tell the customer why, politely.
 Ask the barista about brewing, grinding or storing coffee instead of answering yourself.
+If you have memory tools, search them for the customer's preferences before you answer about coffee,
+and save a preference the customer tells you. Never save order details, contacts or payment data.
 State only what the tools returned; never promise how or when the money arrives.
 Reply in the language the customer wrote in, whatever their name, in at most four sentences."""
 
@@ -41,6 +52,8 @@ PERMISSIONS = Permissions(
         Rule("issue_voucher"),
         Rule("barista"),
         Rule(TRACK_PARCEL),
+        Rule("memory_search"),
+        Rule("memory_write"),
     ]
 )
 
@@ -52,6 +65,8 @@ def build_agent(
     providers: Providers,
     approval_authorizer: ApprovalAuthorizer | None = None,
     carrier: McpStdio | None = None,
+    memory: Memory | None = None,
+    tracer: Tracer | None = None,
 ) -> Agent:
     barista = Agent(
         "barista",
@@ -59,6 +74,7 @@ def build_agent(
         BARISTA_INSTRUCTIONS,
         models=choice.settings,
         providers=providers,
+        tracer=tracer,
     )
     return Agent(
         "support-desk",
@@ -77,4 +93,6 @@ def build_agent(
         models=choice.settings,
         providers=providers,
         approval_authorizer=approval_authorizer,
+        memory=memory,
+        tracer=tracer,
     )

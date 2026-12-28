@@ -19,6 +19,7 @@ def order(status: OrderStatus = "delivered") -> Order:
     return Order(
         id="1042",
         customer="Petr Svoboda",
+        email="petr@example.com",
         status=status,
         items=(LineItem("Hario V60 dripper", 2, 2000), LineItem("Filters", 1, 1000)),
     )

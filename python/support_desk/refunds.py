@@ -17,6 +17,7 @@ class LineItem:
 class Order:
     id: str
     customer: str
+    email: str
     status: OrderStatus
     items: tuple[LineItem, ...]
 

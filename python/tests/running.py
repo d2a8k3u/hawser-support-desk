@@ -1,7 +1,8 @@
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 
-from hawser_agents import Agent, McpStdio, Workflow
+from hawser_agents import Agent, McpStdio, Memory, Workflow
+from opentelemetry.trace import Tracer
 
 from support_desk.agent import build_agent
 from support_desk.approvals import approval_authorizer
@@ -24,11 +25,13 @@ async def running_agent(
     model: ModelChoice,
     environ: Mapping[str, str] | None = None,
     carrier: McpStdio | None = None,
+    memory: Memory | None = None,
+    tracer: Tracer | None = None,
 ) -> AsyncIterator[Agent]:
     store = open_store(desk.state_dir / "runs.db", environ or {})
     providers = model.providers()
     authorizer = approval_authorizer(SUPERVISORS)
-    agent = build_agent(desk, store, model, providers, authorizer, carrier)
+    agent = build_agent(desk, store, model, providers, authorizer, carrier, memory, tracer)
     try:
         yield agent
     finally:
