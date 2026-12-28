@@ -20,7 +20,7 @@ REFUND_REQUEST = "Order 1042: the V60 dripper is cracked, refund it."
 
 class CountingDesk(SupportDesk):
     def __init__(self, state: Path, hold_after_refund: bool) -> None:
-        super().__init__(ORDERS_PATH, state / "refunds.json", state / "cancellations.json")
+        super().__init__(ORDERS_PATH, state)
         self._calls = state / "issue_refund.calls"
         self._hold_after_refund = hold_after_refund
 

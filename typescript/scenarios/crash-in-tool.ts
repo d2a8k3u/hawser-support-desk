@@ -23,7 +23,7 @@ class CountingDesk extends SupportDesk {
   readonly #holdAfterRefund: boolean;
 
   constructor(state: string, holdAfterRefund: boolean) {
-    super(ORDERS_PATH, join(state, "refunds.json"), join(state, "cancellations.json"));
+    super(ORDERS_PATH, state);
     this.#calls = join(state, "issue_refund.calls");
     this.#holdAfterRefund = holdAfterRefund;
   }
