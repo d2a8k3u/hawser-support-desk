@@ -25,7 +25,7 @@ def scratch_dir() -> Path:
 
 
 def desk_in(state: Path) -> SupportDesk:
-    return SupportDesk(ORDERS_PATH, state / "refunds.json")
+    return SupportDesk(ORDERS_PATH, state / "refunds.json", state / "cancellations.json")
 
 
 def ledger_in(state: Path) -> list[dict[str, object]]:

@@ -34,5 +34,11 @@
       { "name": "Brazil Cerrado 1 kg", "quantity": 2, "price_cents": 2990 },
       { "name": "Paper filters 100 pcs", "quantity": 3, "price_cents": 390 }
     ]
+  },
+  {
+    "id": "1046",
+    "customer": "Marek Horak",
+    "status": "paid",
+    "items": [{ "name": "Guatemala Antigua 1 kg", "quantity": 1, "price_cents": 3590 }]
   }
 ]
